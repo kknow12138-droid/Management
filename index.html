@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理学基础题库</title>
+    <style>
+        :root {
+            --primary-blue: #0084ff;
+            --light-bg: #f0f2f5;
+            --text-color: #333;
+            --correct-color: #00c853;
+            --wrong-color: #ff3d00;
+            --option-bg: #fff;
+            --option-hover: #f7f9fc;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--light-bg);
+            margin: 0;
+            padding: 20px;
+            color: var(--text-color);
+            display: flex;
+            justify-content: center;
+        }
+
+        .quiz-container {
+            width: 100%;
+            max-width: 800px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            padding: 30px;
+            position: relative;
+        }
+
+        /* 顶部布局优化 */
+        .header {
+            border-bottom: 1px solid #eee;
+            padding-bottom: 20px;
+            margin-bottom: 25px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 20px;
+            margin: 0;
+            color: #1a1a1a;
+            font-weight: 700;
+        }
+
+        /* 跳转控制区 */
+        .jump-controls {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .progress-box {
+            font-size: 14px;
+            color: #666;
+            font-weight: bold;
+        }
+
+        .jump-box {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .jump-input {
+            width: 50px;
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            text-align: center;
+            font-size: 14px;
+        }
+
+        .action-btn {
+            background-color: var(--primary-blue);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 13px;
+            transition: opacity 0.2s;
+        }
+        .action-btn:hover { opacity: 0.9; }
+        
+        .map-btn {
+            background-color: #fff;
+            color: var(--primary-blue);
+            border: 1px solid var(--primary-blue);
+        }
+
+        /* 题目区域 */
+        .question-card {
+            margin-bottom: 20px;
+            min-height: 200px;
+        }
+
+        .question-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 25px;
+            line-height: 1.6;
+        }
+
+        .tag {
+            background-color: var(--primary-blue);
+            color: white;
+            font-size: 12px;
+            padding: 3px 8px;
+            border-radius: 4px;
+            margin-right: 10px;
+            vertical-align: 2px;
+            font-weight: normal;
+        }
+
+        /* 选项列表 */
+        .options {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .option-btn {
+            background: var(--option-bg);
+            border: 2px solid #eef2f7;
+            padding: 15px 20px;
+            border-radius: 10px;
+            text-align: left;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            position: relative;
+        }
+
+        .option-btn:hover:not(.disabled) {
+            background-color: var(--option-hover);
+            border-color: #cbd5e0;
+        }
+
+        .option-letter {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #fff;
+            border: 2px solid #e0e0e0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            font-weight: bold;
+            color: #666;
+            flex-shrink: 0;
+            transition: all 0.2s;
+        }
+
+        /* 答案状态 */
+        .option-btn.correct {
+            background-color: #e8f5e9;
+            border-color: var(--correct-color);
+            color: #1b5e20;
+        }
+        .option-btn.correct .option-letter {
+            background-color: var(--correct-color);
+            border-color: var(--correct-color);
+            color: white;
+        }
+
+        .option-btn.wrong {
+            background-color: #ffebee;
+            border-color: var(--wrong-color);
+            color: #b71c1c;
+        }
+        .option-btn.wrong .option-letter {
+            background-color: var(--wrong-color);
+            border-color: var(--wrong-color);
+            color: white;
+        }
+
+        .disabled {
+            pointer-events: none;
+        }
+
+        /* 解析栏 */
+        .explanation {
+            margin-top: 25px;
+            padding: 15px;
+            background-color: #fff8e1;
+            border-left: 4px solid #ffc107;
+            border-radius: 4px;
+            display: none;
+            animation: fadeIn 0.3s;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* 底部导航 */
+        .footer {
+            margin-top: 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-top: 1px solid #eee;
+            padding-top: 20px;
+        }
+
+        .nav-btn {
+            padding: 10px 25px;
+            border-radius: 20px;
+            border: none;
+            cursor: pointer;
+            font-size: 15px;
+            font-weight: 500;
+            transition: all 0.2s;
+        }
+
+        .btn-prev {
+            background-color: #f5f5f5;
+            color: #666;
+        }
+        .btn-prev:hover { background-color: #e0e0e0; }
+        .btn-prev:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .btn-next {
+            background-color: var(--primary-blue);
+            color: white;
+            display: none;
+        }
+        .btn-next:hover { opacity: 0.9; transform: translateX(2px); }
+
+        /* 选题卡弹窗 */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0,0,0,0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(2px);
+        }
+
+        .modal-content {
+            background: white;
+            width: 90%;
+            max-width: 600px;
+            border-radius: 16px;
+            padding: 25px;
+            max-height: 80vh;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 15px;
+        }
+        
+        .modal-close {
+            background: none;
+            border: none;
+            font-size: 28px;
+            cursor: pointer;
+            color: #999;
+            line-height: 1;
+        }
+
+        .question-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(45px, 1fr));
+            gap: 10px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .grid-item {
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #f5f7fa;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #555;
+            transition: all 0.2s;
+        }
+
+        .grid-item:hover {
+            background-color: #e3f2fd;
+            border-color: var(--primary-blue);
+            color: var(--primary-blue);
+        }
+
+        .grid-item.current {
+            background-color: var(--primary-blue);
+            color: white;
+            border-color: var(--primary-blue);
+            font-weight: bold;
+        }
+        
+        /* 结算页面 */
+        #result-page {
+            display: none;
+            text-align: center;
+            padding: 50px 20px;
+        }
+        .score-circle {
+            width: 160px;
+            height: 160px;
+            border-radius: 50%;
+            background: conic-gradient(var(--primary-blue) 0%, #e0e0e0 0%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 30px;
+            position: relative;
+        }
+        .score-inner {
+            width: 140px;
+            height: 140px;
+            background: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+        }
+        .score-number {
+            font-size: 42px;
+            font-weight: bold;
+            color: var(--primary-blue);
+        }
+        .score-label {
+            font-size: 14px;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="quiz-container" id="quiz-page">
+        <div class="header">
+            <div class="header-top">
+                <h1>管理学基础题库</h1>
+            </div>
+            
+            <!-- 跳转控制栏 -->
+            <div class="jump-controls">
+                <div class="progress-box" id="progress-text">1 / 110</div>
+                <div class="jump-box">
+                    <input type="number" id="jump-input" class="jump-input" placeholder="题号" min="1" max="110">
+                    <button class="action-btn" onclick="jumpToInput()">跳转</button>
+                    <button class="action-btn map-btn" onclick="openMap()">选题卡</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="question-container">
+            <!-- 题目由JS加载 -->
+        </div>
+
+        <div class="explanation" id="explanation">
+            <strong>✅ 正确答案：<span id="correct-answer-text" style="color:#00c853; font-size:18px;"></span></strong>
+        </div>
+
+        <div class="footer">
+            <button class="nav-btn btn-prev" id="prev-btn" onclick="prevQuestion()" disabled>上一题</button>
+            <div style="flex-grow:1"></div>
+            <button class="nav-btn btn-next" id="next-btn" onclick="nextQuestion()">下一题 ➜</button>
+        </div>
+    </div>
+
+    <!-- 结果页 -->
+    <div class="quiz-container" id="result-page">
+        <div class="score-circle" id="score-circle">
+            <div class="score-inner">
+                <div class="score-number" id="final-score">0</div>
+                <div class="score-label">分 / 110分</div>
+            </div>
+        </div>
+        <h2>测试完成！</h2>
+        <p class="summary-text" id="result-summary">正在计算...</p>
+        <button class="nav-btn btn-next" style="display:inline-block; margin-top:20px;" onclick="location.reload()">再测一次</button>
+    </div>
+
+    <!-- 选题卡弹窗 -->
+    <div class="modal-overlay" id="map-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 style="margin:0">所有题目</h3>
+                <button class="modal-close" onclick="closeMap()">&times;</button>
+            </div>
+            <div class="question-grid" id="map-grid">
+                <!-- 按钮生成区 -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        //  完整题库数据 (110题)
+        // ==========================================
+        const questions = [
+            // --- 第一组：管理学导论与环境 ---
+            {id:1, type:1, q:"在现代社会，经济活动主要是以_________为单位进行的。", opts:["企业","部门","团队","行业"], c:0},
+            {id:2, type:1, q:"管理学研究的对象主要不是个体活动的管理，而是人类有组织的集体活动的管理。组织管理的本质是________。", opts:["对组织活动中物的利用进行安排","对组织活动中人的行为进行协调","对组织活动中人的行为进行控制","对组织活动中组织与环境的关系进行协调"], c:1},
+            {id:3, type:1, q:"下列不属于现代企业制度基本特征的是_________。", opts:["职业经理人实际控制企业","企业以其全部法人财产，依法自主经营、自负盈亏","出资者按其投入企业的资本额享有所有者的权益","企业实行权责分明、管理科学、激励和约束相结合的内部管理体制"], c:0},
+            {id:4, type:1, q:"管理的科学思维不包括_________。", opts:["辩证思维","战略思维","底线思维","市场思维"], c:3},
+            {id:5, type:1, q:"下列表述中你认为没有问题的是", opts:["管理就是要以最低成本实现最高收益","管理主要借助文化而非权力协调人的行为","管理不仅需要理性分析，也可借助直觉判断","管理的目的是提高组织的效率"], c:2},
+            {id:6, type:1, q:"_________职能本身并没有某种特有的表现形式，总是在与其他管理职能的结合中表现自身的存在与价值。", opts:["创新","组织","领导","控制"], c:0},
+            {id:7, type:1, q:"企业进行经济活动有一定的活动背景，下列不属于此活动背景的是_________。", opts:["企业活动所需借助的资源是稀缺的","企业内部活动的成果需要到外部去实现","企业外部活动的成果需要到内部去实现","企业产品的制造过程是生产者的联合劳动过程"], c:2},
+            {id:8, type:1, q:"为了成为有效的全球化管理者，必须具备一些关键的知识与能力，以下不属于这些知识与能力的是_________。", opts:["文化适应能力","观察能力","创新能力","国际商务知识"], c:1},
+            {id:9, type:1, q:"管理者在组织管理活动的实践中必须遵循的基本原理不包括_________。", opts:["人本原理","系统原理","效益原理","权变原理"], c:3},
+            {id:10, type:1, q:"“管理就是决策”是著名管理学家_________给管理所下的定义。", opts:["法约尔","孔茨","西蒙","泰勒"], c:2},
+
+            // --- 第二组：管理思想史 ---
+            {id:11, type:1, q:"_________是法约尔的代表作。", opts:["《科学管理原理》","《工业管理与一般管理》","《社会和经济组织理论》","《车间管理》"], c:1},
+            {id:12, type:1, q:"一般认为管理过程学派的创始人是_________。", opts:["法约尔","韦伯","泰勒","巴纳德"], c:0},
+            {id:13, type:1, q:"田力是某大型企业集团的总裁助理，年富力强...他被任命为集团销售总公司的总经理...你认为这其中的哪一项几乎与他的领导职能无关_________。", opts:["向下属传达他对销售工作目标的认识","与某用户谈判以期达成一项长期销售协议","召集各地分公司经理讨论和协调销售计划的落实情况","召集公司有关部门的职能人员开联谊会，鼓励他们克服难关"], c:0},
+            {id:14, type:1, q:"_________是第一个全面系统地提出管理的计划、组织、指挥、协调与控制五项职能。", opts:["韦伯","法约尔","泰勒","欧文"], c:1},
+            {id:15, type:1, q:"泰勒认为，为提高劳动生产率，必须为工作配备_________。", opts:["合适的操作流程","第一流的人员","严格的规章制度","适当的管理人员"], c:0},
+            {id:16, type:1, q:"霍桑实验标志着_________的产生", opts:["人际关系学说","管理科学理论","科学管理理论","运筹学"], c:0},
+            {id:17, type:1, q:"20世纪80年代，面对日本所取得的经济成就...日本企业管理模式更加有效。对于这种情况，你赞同以下哪种说法？ _________", opts:["对管理模式的评价必须随世界经济的发展而变","每种管理模式都有其自身的环境适应性与局限性","美国的管理模式长期以来都比日本的更优秀"], c:2},
+            {id:18, type:1, q:"就管理的职能而言，法约尔认为_________。", opts:["管理就是决策","管理就是要确切地知道要别人干什么，并注意他们用最好最经济的方法去干","管理就是实行计划、组织、指挥、协调和控制","管理就是经由他人去完成一定的工作"], c:2},
+            {id:19, type:1, q:"管理过程是各职能活动相互交叉，周而复始的不断循环的过程，一项管理措施，管理活动的执行，所起的作用往往也不止是单一的。下面哪些管理方法中包含了激励的作用？ _________", opts:["目标管理","群体决策","弹性工作制","以上都是"], c:3},
+            {id:20, type:1, q:"科学管理理论着重研究的是_________。", opts:["提高单个工人的生产率","提供工人的满意度","提高工人的工资","操作方法的标准化"], c:0},
+
+            // --- 第三组：决策 ---
+            {id:21, type:1, q:"决策是工作和日常生活中经常要进行的活动，但人们对其含义的理解不尽相同。你认为以下理解比较正确的是_________。", opts:["出主意","拿主意","既出主意又拿主意","评价各种主意"], c:2},
+            {id:22, type:1, q:"在决策过程中，根据决策目标的要求寻找实现目标的途径是_________。", opts:["发现问题","设计方案","选择方案","实施决策"], c:1},
+            {id:23, type:1, q:"相传英国有个名叫霍布森的商人，他在卖马的时候一直说，允许顾客任意挑选马匹...在此例中，顾客拥有的决策权限_________。", opts:["很大，因为他可任意挑选马匹","很小，因为他的决策前接受到了严格限制","无大小之别，因为顾客只是在买马，而不是在做决策","无法判断，因为决策权限大小取决于做决策的类型与重要程度"], c:0},
+            {id:24, type:1, q:"进行正确决策的前提是_________。", opts:["了解组织的内外部环境","有良好的组织结构","组织制度的健全程度","上述三方面都不是"], c:0},
+            {id:25, type:1, q:"通常用来指导组织业务决策的目标是_________。", opts:["长期目标","中期目标","短期目标","中短期目标"], c:2},
+            {id:26, type:1, q:"相对于个人决策而言，群体决策既有其优点，也存在着比较明显的缺点。因此，必须根据所做决策的具体情况，决定采用相应的决策方式。以下几种情况中，_________通常不采取群体决策方式。", opts:["确定长期投资于哪一种股票","决定一个重要副手的工作安排","选择某种新产品的上市时机","签署一项产品销售合同"], c:1},
+            {id:27, type:1, q:"通常用来指导组织战略决策的目标是_________。", opts:["长期目标","中期目标","短期目标","中短期目标"], c:0},
+            {id:28, type:1, q:"受决策者个性影响最大的决策类型是_________。", opts:["确定性决策","多目标决策","不确定性决策","程序型决策"], c:2},
+            {id:29, type:1, q:"一般情况下，根据决策的特征，决策选择的目标是一种_________目标。", opts:["限定","最佳","满意","最低"], c:2},
+            {id:30, type:1, q:"被称为决策“硬技术”的决策方法是指_________。", opts:["计量决策法","主观决策法","边际分析法","德尔菲法"], c:0},
+
+            // --- 第四组：决策方法与环境分析 ---
+            {id:31, type:1, q:"波特的行业竞争结构影响因素分析中不包括_________。", opts:["同行竞争者","政府管制机构","商业合作伙伴","替代品生产者"], c:1},
+            {id:32, type:1, q:"以下不属于具体或微观环境的是_________。", opts:["顾客","竞争者","管制机构","技术环境"], c:3},
+            {id:33, type:1, q:"决策树方法是_________。", opts:["比较不同方案平均收益值的决策方法","比较不同方案期望收益值的决策方法","比较不同方案条件收益值的决策方法","比较不同方案最小后悔值的决策方法"], c:1},
+            {id:34, type:1, q:"行为决策代表性模型不包括_________。", opts:["DHS模型","WS模型","BHS模型","HS模型"], c:1},
+            {id:35, type:1, q:"对于组织中确定性的决策，通常可以通过_________方法进行备选方案的优化选择。", opts:["决策树","排队论","机会评价框架","等可能准则"], c:1},
+            {id:36, type:1, q:"喜好风险的人往往会选取风险程度_________而收益_________的行动方案。", opts:["较高，较高","较高，较低","较低，较低","不确定"], c:0},
+            {id:37, type:1, q:"下列_________是由波士顿咨询公司提出来的。", opts:["经营单位组合分析法","头脑风暴法","政策指导矩阵法","盈亏平衡分析法"], c:0},
+            {id:38, type:1, q:"某企业生产某产品，固定成本为160000元，单位变动成本为10000元，每台售价12000元，该产品的盈亏平衡点是_________。", opts:["14台","7.3台","12.5台","80台"], c:3},
+            {id:39, type:1, q:"在一个大雪的冬天，天上下着鹅毛大雪...农夫的话表明_________。", opts:["需求的不同，导致判断的不同","什么阶段说什么话","饱汉不知饿汉饥","环境影响人的判断"], c:1},
+            {id:40, type:1, q:"替代性产品在波特的行业竞争结构分析中对行业的影响体现在_________。", opts:["冲击行业内的企业","妨碍行业竞争","替换行业中正在生产的产品","限定了行业内企业产品的最高价格"], c:3},
+
+            // --- 第五组：计划 ---
+            {id:41, type:1, q:"根据计划的程序化程度，可以把计划分类为_________。", opts:["长期计划和短期计划","战略性计划和战术性计划","具体性计划和指导性计划","程序性计划和非程序性计划"], c:3},
+            {id:42, type:1, q:"_________的计划是有效率的。", opts:["能实现最小的成本","能以合理的代价实现目标","成本等于收益","详细"], c:1},
+            {id:43, type:1, q:"拟定和选择行动计划不包括_________。", opts:["拟定可行行动计划","评估计划","修改计划","选定计划"], c:2},
+            {id:44, type:1, q:"以下计划的具体形式中以数字化形式体现的是_________。", opts:["预算","规则","方案","战略"], c:0},
+            {id:45, type:1, q:"目标管理在实践中普遍受到重视，以下对此的描述不正确的是_________。", opts:["通过使管理人员制定目标及其完成目标的时间帮助计划工作的开展","使员工了解到他们的工作完成状况，直接接关系到组织目标的实现","管理者无须向下级详细解释、说明目标管理的理念、制定目标的程序和目标管理的好处","为员工提供了明确的行动目标、自主工作和创新的组织氛围以及明确的奖惩标准"], c:0},
+            {id:46, type:1, q:"根据对企业经营范围影响程度和影响时间长短的不同，可以把计划分为_________。", opts:["长期计划、中期计划和短期计划","程序性计划和非程序性计划","正式计划和非正式计划","战略计划、战术计划和作业计划"], c:3},
+            {id:47, type:1, q:"下列关于战略计划与战术计划的说法中，正确的是_________。", opts:["战术计划是战略计划的依据","战略计划的实施是对已经形成的能力的应用","战术计划是在战略计划指导下制定的，是战略计划的落实","战术计划的实施是组织活动能力的形成与创造的过程"], c:2},
+            {id:48, type:1, q:"决策追踪与调整的原则，以下除了_________之外其他都是要考虑的。", opts:["实践性与理论性相结合的原则","任务型与关系型相结合的原则","科学性与全面性相结合的原则","可比性与可操作性相结合的原则"], c:0},
+            {id:49, type:1, q:"为缩小现状与目标之间的差距，可以在现状的基础上力求改进，随着时间的推移不断地逼近目标，也可以通过_________缩小差距。", opts:["降低产品价格","变革现状","加大营销力度","加大广告开支"], c:1},
+            {id:50, type:1, q:"制定计划方案不包括_________工作。", opts:["提出方案","比较方案","修改方案","选择方案"], c:2},
+
+            // --- 第六组：组织结构 ---
+            {id:51, type:1, q:"_________决定了组织的性质，是不同组织相互区别的主要标志。", opts:["战略","目标","目标或使命","组织价值观"], c:2},
+            {id:52, type:1, q:"下列不符合职务说明书的内容的描述是_________。", opts:["任职者的专业背景与经验积累","该管理职务的工作内容","该管理职务的职责与权力","该职务与其他职务的关系"], c:0},
+            {id:53, type:1, q:"某企业在成立之时根据业务活动的相似性设立了生产、营销、财务等各个管理部门...在这种情况下，企业应当进行_________组织结构调整。", opts:["按职能标准划分部门","按产品划分部门","按地区划分部门","设立矩阵组织"], c:1},
+            {id:54, type:1, q:"康全公司是一家设计环保设备的公司...公司更应该改变其过强的集权倾向。当_________。", opts:["宏观经济增长速度加快","公司经营业务范围拓宽","市场对企业产品的需求下降","国家发布了新的技术标准"], c:1},
+            {id:55, type:1, q:"企业中管理干部的管理幅度，是指_________。", opts:["直接管理的下属数量","所管理的部门数量","所管理的全部下属数量","B和C"], c:0},
+            {id:56, type:1, q:"日本松下电器公司的创始人松下幸之助曾有一段名言...这段话说的是_________。", opts:["企业规模扩大之后，管理者的地位逐渐上升，高层管理者无须事必躬亲","企业规模的扩大是全体同仁共同努力的结果，对此，老板应心存感激","企业规模扩大之后，管理的复杂性随之增大，管理者也应有所分工","管理规模越大，管理者越需注意自己对下属的态度"], c:2},
+            {id:57, type:1, q:"作为企业的总裁，王晶在近几个月里一直都在寻找时间来思考一下公司的长远发展问题...你认为这种情况的原因可能是_________。", opts:["今天企业中出现了紧急情况","王晶可能比较集权","企业中的其他管理者都不能负起责任来","企业中没有良好的计划"], c:1},
+            {id:58, type:1, q:"影响有效管理幅度的因素不包括_________。", opts:["管理者和被管理者的工作内容","管理者和被管理者的工作能力","管理者和被管理者工作环境","管理者和被管理者工作报酬"], c:3},
+            {id:59, type:1, q:"某一车间主任抱怨自己的工作不能顺利进行，总是受到各方面的牵制，据此可以推测该企业的组织结构是_________。", opts:["直线制","直线职能制","矩阵制","事业部"], c:2},
+            {id:60, type:1, q:"下列因素中有助于管理幅度扩大的因素是_________。", opts:["主管所处的管理层次较高","计划制定得详尽周到","主管的综合能力、理解能力、表达能力较弱","下属的工作地点在地理上比较分散"], c:1},
+
+            // --- 第七组：人力资源管理 ---
+            {id:61, type:1, q:"关于组织内部员工的提升，以下说法不恰当的是_________。", opts:["对组织员工的工作积极性能产生激励作用","是否能真正起到激励作用，还取决于组织内部提升工作做得是否完善","内部员工的提升工作没有做好，也不会产生明显的负面作用","有效的内部提升有赖于组织的内部技术规划和内部提升政策"], c:2},
+            {id:62, type:1, q:"员工培训的主要目标是_________。", opts:["传授新知识与新技能","灌输本企业文化","培养他们的岗位职务所需的操作技能","以上都是"], c:2},
+            {id:63, type:1, q:"职工业绩评定不包括_________。", opts:["检查企业职工在本期的工作表现","分析职工的行动是否符合预定要求","判断每个职工对企业提供的劳动数量和质量贡献","给职工委派任务"], c:3},
+            {id:64, type:1, q:"采取工作轮换的方式来培养管理人员，其最大的优点是有助于_________。", opts:["提高受训者的业务专精能力","减轻上级领导的工作压力","增强受训者的综合管理能力","考察受训者的高层管理能力"], c:2},
+            {id:65, type:1, q:"人员配备的主要任务不包括_________。", opts:["促进人的全面和自由的发展","为组织岗位物色合适的人选","充分开发和挖掘组织内外的人力资源","促进组织结构功能的有效发挥"], c:2},
+            {id:66, type:1, q:"需要选聘的人员来自组织外部，其具体来源不包括_________。", opts:["教育机构","内部人员介绍推荐","上门求职者","招聘广告"], c:3},
+            {id:67, type:1, q:"组织通过_________选聘员工的优点是：应聘者面广，中间环节少，人员选用耗时较短，并且可以避免裙带关系的形成。", opts:["公开选聘","猎头公司","职业介绍机构与人才交流市场","校园选聘"], c:2},
+            {id:68, type:1, q:"以下措施中_________与提高组织的道德标准或提升员工道德修养无关。", opts:["对绩效进行全面的评价","以市场占有率最高而不是利润最大化作为经营目标","确立道德准则","建立正式的保护机制"], c:1},
+            {id:69, type:1, q:"师徒传承法的优点描述中，____是不正确的。", opts:["在师傅的指导下，徒弟可以避免盲目摸索","有助于徒弟尽快融入团队","可以消除徒弟刚工作时的紧张感","可以避免不合理操作习惯的模仿"], c:3},
+            {id:70, type:1, q:"组织人力资源培训，是为了_________。", opts:["实现组织与个人的共同成长","满足组织规模扩张的需要","满足组织业务新增的需要","实现组织成员的充分发展"], c:0},
+
+            // --- 第八组：组织文化 ---
+            {id:71, type:1, q:"组织文化的特征不包括_________。", opts:["独特性","可塑性","系统性","绝对性"], c:3},
+            {id:72, type:1, q:"_________不属于组织文化的特征", opts:["具有黏合剂作用，有利于营造良好的组织氛围","组织文化的形成必然会受到所在国家民族文化传统和价值体系的深刻影响","是否存在于组织内部的一种群体意识现象、意念性行为取向和精神观念","以不变应万变，始终保持绝对稳定性"], c:3},
+            {id:73, type:1, q:"塑造组织文化时，应该注意_________。", opts:["主要考虑社会要求和行业特点，和本组织的具体情况无关","组织领导者的模范行为在组织文化的塑造中起到号召和导向作用","组织文化主要靠自律，所以不需要建立制度","组织文化一旦形成，就无须改变"], c:1},
+            {id:74, type:1, q:"组织文化不包括_____因素。", opts:["组织价值观","组织精神","伦理规范","组织素养"], c:3},
+            {id:75, type:1, q:"下列关于组织文化的说法中不正确的是_________。", opts:["一般的文化都是在非自觉的状态下形成的，组织文化则可以是组织努力的情况下形成","组织文化具有自我延续性，不会因为领导层的人事变更而立即消失","仁者见仁，智者见智，组织文化应该使组织成员面对某些伦理问题时产生多角度的认识","组织文化的内容和力量会对组织员工的行为产生影响"], c:2},
+            {id:76, type:1, q:"下列关于伦理说法正确的是_________。", opts:["合乎伦理的管理具有他律的特征","具有外在控制中心的人，伦理判断和伦理行为可能更加一致","合乎伦理的管理超越了法律的要求","合乎伦理的管理仅仅把遵守伦理规范视作组织获取利益的一种手段"], c:2},
+            {id:77, type:1, q:"不属于组织文化潜层次精神的是_________。", opts:["管理哲学","敬业精神","道德规范","价值观念"], c:2},
+            {id:78, type:1, q:"关于组织文化，正确的说法是_________。", opts:["变化较慢，一旦形成便日趋加强","变化较快，随时补充新的内容","变化较慢，但每年都会抛弃一些过时的内容","变化较快，特别是企业管理人员变更时"], c:0},
+            {id:79, type:1, q:"关于组织文化的特征，下列说法中错误的是_________。", opts:["组织文化的中心是人本文化","组织文化的管理方式以柔性管理为主","组织文化的核心是组织精神","组织文化的重要任务是增强群体凝聚力"], c:2},
+            {id:80, type:1, q:"文化、战略以及环境等因素的不同组合形成了组织文化的不同类型，以下选项中错误的是_________。", opts:["适应型组织文化","使命型组织文化","大团体型组织文化","官僚制型组织文化"], c:2},
+
+            // --- 第九组：领导 ---
+            {id:81, type:1, q:"领导方式可以分成专制、民主、放任三种，其中民主型领导方式的主要优点是_________。", opts:["纪律严格，管理规范，赏罚分明","组织成员具有高度的独立自主性","按规章管理，领导者不运用权力","员工关系融洽，工作积极主动，富有创造性"], c:3},
+            {id:82, type:1, q:"张教授到某企业进行管理咨询...介绍公司具体情况，才说了15分钟，就被叫了出去...。这说明_________。", opts:["总经理不重视管理咨询","该企业可能这几天遇到了紧急情况","总经理可能过度集权","总经理重视民主管理"], c:2},
+            {id:83, type:1, q:"在管理方格图中，“领导方式高度关心生产，很少关心人，为达到生产目的，常常会强制人们去完成必要的任务”描述的领导方式是_________。", opts:["任务型管理","乡村俱乐部型管理","贫乏型管理","团队型管理"], c:0},
+            {id:84, type:1, q:"在情境领导模型下，参与型领导的任务和关系行为是_________。", opts:["高任务/低关系行为","高任务/高关系行为","低任务/高关系行为","低任务/低关系行为"], c:2},
+            {id:85, type:1, q:"一份英国杂志比较了欧洲各国经理的习性和处事手法...各国经理的习性和处事方法的不同，最可能是因为：_________。", opts:["各国的文化传统不同","各国的教育体制不同","各国的经济发展不同","各国的天气不同"], c:0},
+            {id:86, type:1, q:"俄亥俄州立大学的研究中，_________模式既关心生产又关心员工，可以带来高绩效和高满意度。", opts:["高定规-高关怀","高定规-低关怀","低定规-低关怀","低定规-高关怀"], c:0},
+            {id:87, type:1, q:"某公司销售部经理被批评为“控制得太多，而领导得太少”，据此你认为该经理在工作中存在的主要问题可能是_________。", opts:["对下述销售人员的疾苦没有给予足够的关心","对销售任务的完成没有给予充分的关注","事无巨细，过分亲力亲为，没有做好授权工作","没有为下属销售人员制定明确的奋斗目标"], c:2},
+            {id:88, type:1, q:"王先生是某公司的一名年轻技术人员...他采取了较为宽松的管理方式...王先生的领导风格有助于产生较好的管理效果。", opts:["企业部任务明确，王先生与下属关系好但职位权力弱","企业部任务明确，王先生与下属关系差但职位权力弱","企业部任务不明确，王先生与下属关系差且职位权力弱","企业部任务不明确，王先生与下属关系好且职位权力强"], c:1},
+            {id:89, type:1, q:"领导者角色理论中，“在组织及其环境中寻求机会，制定改进性方案来从事变革；对某些方案的设计进行监督”是对_________角色的描述。", opts:["企业家","发言人","传播者","故障排除者"], c:0},
+            {id:90, type:1, q:"假定请你主持召开一个由公司有关“智囊”参加的会议...如果会场上出现了许多与你观点不同的意见...对此你认为最好采取哪一种做法？ _________", opts:["补充提供资料，对一些重要问题也适时表达一下自己的看法","听取各种意见，不加任何解释","及时提供资料，指出这些意见不合理的地方","及时打断这些发言以发表自己的意见"], c:1},
+
+            // --- 第十组：激励 ---
+            {id:91, type:1, q:"下列关于强化理论的说法正确的是_________。", opts:["强化理论是美国心理学家马斯洛首先提出的","所谓正强化就是惩罚那些不符合组织目标的行为，以使这些行为削弱直至消失","连续的、固定的正强化能够使每一次强化都起到较大的效果","该理论过于强调对人的行为的限制和控制，而忽视了人的内在心理过程和状态"], c:3},
+            {id:92, type:1, q:"以下属于信任激励的是_________。", opts:["公开表扬","员工评比","允许犯错","民主协商"], c:2},
+            {id:93, type:1, q:"以下关于双因素理论说法错误的是_________。", opts:["当保健因素恶化到可以接受的水平以下时，就会使得人们对工作产生不满","当保健因素很好时，人们就会因此而产生积极的工作态度","当激励因素不足时，人们并不会对工作产生不满","当激励因素上升到一定的水平，人们会产生积极的工作态度和对工作的满意感"], c:1},
+            {id:94, type:1, q:"“当环境发生变化时，行为人可以主动调节需要、动机甚至目标来改变行为的方向和方式。以上描述的是动机的_________特点。", opts:["自发性","目的性","持续性","可塑性"], c:3},
+            {id:95, type:1, q:"公平理论中，当横向比较OP/IP <OC/IC时，当事人不可能采取的行为_________。", opts:["通过设法增加报酬来改变自己的相对报酬","通过让他人多付出或设法减少其所得来改变他人的相对报酬","自我解释，自我安慰","通过增加投入改变自己的相对报酬"], c:3},
+            {id:96, type:1, q:"以下不属于超Y理论的基本观点的是_________。", opts:["主体需要的差异性","组织方式的相同性","控制程度的应变性","目标确立的递进性"], c:1},
+            {id:97, type:1, q:"以下不属于工作轮换方法的是_________。", opts:["确定工作岗位的新员工轮换","培养多面手的老员工轮换","培养经营骨干的管理人员轮换","让生产工人参与到作业程序的设计"], c:3},
+            {id:98, type:1, q:"以下不属于工作扩大法的是_________。", opts:["生产工人自行决定生产目标","让生产工人参与作业程序的设计","将一道工序改为几个人共同负责","让员工参与操作方法的设计"], c:2},
+            {id:99, type:1, q:"一位父亲为了鼓励小孩用功学习，向小孩提出：如果...就给他买95分以上，就给物质奖励...下学期每门功课都考到95分以上...试分析，下面的结论哪一个更有说服力。农夫的话表明_________。", opts:["平时成绩较好，有可能各门功课都考95分以上","奖励的东西是小孩最想要的","父亲说话向来都是算数的","上述三种情况同时存在"], c:3},
+            {id:100, type:1, q:"下列不属于间断强化的是_________。", opts:["固定比率的强化","连续强化","固定时间间隔的强化","可变时间间隔的强化"], c:1},
+
+            // --- 第十一组：沟通与冲突 ---
+            {id:101, type:1, q:"因为与供应商、顾客、政府机构等之间的相互依存关系而发生冲突，这种冲突是_________。", opts:["个体内部冲突","人际冲突","群体间冲突","组织间冲突"], c:3},
+            {id:102, type:1, q:"“中等程度的坚持己见，中等程度的合作”描述的抑制冲突策略是_________。", opts:["竞争","合作","回避","妥协"], c:3},
+            {id:103, type:1, q:"一个人又想买房又想买车，然而手头资金有限无法同时满足这两个愿望。以上描述的冲突是个体冲突中的_________。", opts:["接近—接近型冲突","回避—回避型冲突","接近—回避型冲突","回避—接近型冲突"], c:0},
+            {id:104, type:1, q:"如果发现一个组织中小道消息很多，而正式渠道的消息很少，这意味着该组织_________。", opts:["非正式沟通渠道中信息传递很通畅，运作良好","正式沟通渠道中消息传递存在问题，需要调整","其中有部分人喜欢特别喜欢在背后乱发议论，传递小道消息","充分运用了非正式沟通渠道的作用，促进了信息的传递"], c:1},
+            {id:105, type:1, q:"在_________的正式沟通网络中，会出现成员们只可以与相邻的成员相互沟通，而与远处的成员缺乏沟通渠道这种情况。", opts:["Y式","环式","全通道式","轮式"], c:1},
+            {id:106, type:1, q:"当争论的问题对你不是很重要或者你希望为以后的工作建立信任时，你应该采取的抑制冲突策略是_________。", opts:["竞争","迁就","回避","妥协"], c:1},
+            {id:107, type:1, q:"最具分权化特点的正式沟通网络是_________。", opts:["轮式","风车式","圆式","全通道式"], c:3},
+            {id:108, type:1, q:"委员会方式是_________正式沟通网络的实际应用。", opts:["Y式","环式","全通道式","轮式"], c:2},
+            {id:109, type:1, q:"当冲突水平过低时，组织内部特征为_________。", opts:["分裂、混乱、不合作","冷漠、迟钝、对变化反应慢、缺乏新观念","生命力强、自我批评","有创造性"], c:1},
+            {id:110, type:1, q:"难以辨认的字迹、沟通双方使用较难听懂的语言、固有的成见、身体的不适，以上描述的是沟通交流过程的_________要素。", opts:["编码","信息的传递","信息接收者","噪声"], c:3}
+        ];
+
+        // ==========================================
+        //  核心逻辑
+        // ==========================================
+        let currentIndex = 0;
+        let score = 0;
+
+        const quizContainer = document.getElementById('question-container');
+        const progressText = document.getElementById('progress-text');
+        const nextBtn = document.getElementById('next-btn');
+        const prevBtn = document.getElementById('prev-btn');
+        const explainBox = document.getElementById('explanation');
+        const correctAnswerText = document.getElementById('correct-answer-text');
+        const mapModal = document.getElementById('map-modal');
+        const mapGrid = document.getElementById('map-grid');
+        const jumpInput = document.getElementById('jump-input');
+
+        function loadQuestion() {
+            const data = questions[currentIndex];
+            
+            // 更新UI
+            progressText.innerText = `${currentIndex + 1} / ${questions.length}`;
+            prevBtn.disabled = currentIndex === 0;
+            nextBtn.style.display = 'none';
+            explainBox.style.display = 'none';
+            
+            nextBtn.innerText = (currentIndex === questions.length - 1) ? "查看结果" : "下一题 ➜";
+
+            let optionsHtml = '';
+            const letters = ['A', 'B', 'C', 'D'];
+
+            data.opts.forEach((opt, idx) => {
+                optionsHtml += `
+                    <div class="option-btn" onclick="checkAnswer(${idx}, this)">
+                        <div class="option-letter">${letters[idx]}</div>
+                        <div class="option-text">${opt}</div>
+                    </div>
+                `;
+            });
+
+            const html = `
+                <div class="question-card">
+                    <div class="question-title">
+                        <span class="tag">单选题</span>
+                        ${data.q}
+                    </div>
+                    <div class="options">
+                        ${optionsHtml}
+                    </div>
+                </div>
+            `;
+            quizContainer.innerHTML = html;
+        }
+
+        function checkAnswer(selectedIndex, el) {
+            const data = questions[currentIndex];
+            const allOptions = document.querySelectorAll('.option-btn');
+            const letters = ['A', 'B', 'C', 'D'];
+
+            correctAnswerText.innerText = letters[data.c];
+            explainBox.style.display = 'block';
+            nextBtn.style.display = 'inline-block';
+
+            if (selectedIndex === data.c) {
+                el.classList.add('correct');
+                score++;
+            } else {
+                el.classList.add('wrong');
+                allOptions[data.c].classList.add('correct'); 
+            }
+
+            allOptions.forEach(opt => opt.classList.add('disabled'));
+        }
+
+        function nextQuestion() {
+            if (currentIndex < questions.length - 1) {
+                currentIndex++;
+                loadQuestion();
+            } else {
+                showResult();
+            }
+        }
+
+        function prevQuestion() {
+            if (currentIndex > 0) {
+                currentIndex--;
+                loadQuestion();
+            }
+        }
+
+        // --- 跳转功能 ---
+        function jumpToInput() {
+            const val = parseInt(jumpInput.value);
+            if (val >= 1 && val <= questions.length) {
+                currentIndex = val - 1;
+                loadQuestion();
+                jumpInput.value = ''; // 清空输入
+            } else {
+                alert(`请输入 1 到 ${questions.length} 之间的数字`);
+            }
+        }
+
+        // 监听回车键
+        jumpInput.addEventListener("keypress", function(event) {
+            if (event.key === "Enter") {
+                jumpToInput();
+            }
+        });
+
+        // --- 选题卡功能 ---
+        function openMap() {
+            mapGrid.innerHTML = '';
+            questions.forEach((q, index) => {
+                const btn = document.createElement('div');
+                btn.className = 'grid-item';
+                btn.innerText = index + 1;
+                if (index === currentIndex) btn.classList.add('current');
+                
+                btn.onclick = () => {
+                    currentIndex = index;
+                    loadQuestion();
+                    closeMap();
+                };
+                mapGrid.appendChild(btn);
+            });
+            mapModal.style.display = 'flex';
+        }
+
+        function closeMap() {
+            mapModal.style.display = 'none';
+        }
+
+        window.onclick = function(event) {
+            if (event.target == mapModal) closeMap();
+        }
+
+        function showResult() {
+            document.getElementById('quiz-page').style.display = 'none';
+            document.getElementById('result-page').style.display = 'block';
+            
+            const finalScoreEl = document.getElementById('final-score');
+            const circle = document.getElementById('score-circle');
+            let currentDisplayScore = 0;
+            const percentage = (score / questions.length) * 100;
+            
+            circle.style.background = `conic-gradient(#0084ff ${percentage}%, #e0e0e0 ${percentage}% )`;
+
+            const timer = setInterval(() => {
+                if (currentDisplayScore >= score) {
+                    clearInterval(timer);
+                } else {
+                    currentDisplayScore++;
+                    finalScoreEl.innerText = currentDisplayScore;
+                }
+            }, 20);
+            
+            const summary = document.getElementById('result-summary');
+            if(percentage >= 90) summary.innerText = "太棒了！管理学大师潜质！";
+            else if(percentage >= 60) summary.innerText = "基础不错，继续巩固！";
+            else summary.innerText = "还需多加练习哦。";
+        }
+
+        // 启动
+        loadQuestion();
+
+    </script>
+</body>
+</html>
